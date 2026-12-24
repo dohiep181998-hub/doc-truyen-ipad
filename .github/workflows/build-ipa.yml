@@ -1,0 +1,74 @@
+name: Build DocTruyenIPad IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: comic-reader-ipad-native
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive unsigned Release build
+        run: |
+          xcodebuild \
+            -project DocTruyenIPad.xcodeproj \
+            -scheme DocTruyenIPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/DocTruyenIPad.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            archive
+
+      - name: Package DocTruyenIPad.ipa
+        run: |
+          rm -rf Payload DocTruyenIPad.ipa
+          mkdir -p Payload
+          cp -r build/DocTruyenIPad.xcarchive/Products/Applications/DocTruyenIPad.app Payload/
+          zip -r -y DocTruyenIPad.ipa Payload
+          ls -lh DocTruyenIPad.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DocTruyenIPad-ipa
+          path: comic-reader-ipad-native/DocTruyenIPad.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "Đọc Truyện iPad v1.0.0"
+          body: |
+            File cài đặt **Đọc Truyện iPad (Native SwiftUI + PDFKit)** cho **SideStore**.
+            - Tải file `DocTruyenIPad.ipa` bên dưới bằng Safari trên iPad.
+            - Mở **SideStore** → Tab **My Apps** → bấm dấu **`+`** → chọn `DocTruyenIPad.ipa` để cài.
+          files: comic-reader-ipad-native/DocTruyenIPad.ipa
+          make_latest: "true"
