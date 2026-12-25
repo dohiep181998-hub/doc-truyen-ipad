@@ -23,6 +23,7 @@ final class PageImageCache {
     init(
         document: ComicDocument,
         maxDimension: CGFloat = 1900,
+        memoryLimitMB: Int = 180,
         contrast: Double = 1.05,
         sharpness: Double = 0.15
     ) {
@@ -30,8 +31,8 @@ final class PageImageCache {
         self.maxDimension = maxDimension
         self.contrast = contrast
         self.sharpness = sharpness
-        self.cache.totalCostLimit = 180 * 1024 * 1024
-        self.cache.countLimit = 28
+        self.cache.totalCostLimit = max(32, memoryLimitMB) * 1024 * 1024
+        self.cache.countLimit = memoryLimitMB >= 140 ? 28 : 16
     }
 
     var pageCount: Int {

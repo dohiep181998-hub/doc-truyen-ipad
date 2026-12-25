@@ -7,6 +7,7 @@ struct ReaderContainerView: View {
 
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var settings: ReaderSettings
+    @Environment(\.horizontalSizeClass) private var hSizeClass
 
     @State private var pageCache: PageImageCache?
     @State private var loadError: String?
@@ -17,6 +18,14 @@ struct ReaderContainerView: View {
     @State private var showSettings: Bool = false
     @State private var navCommand: ReaderNavCommand?
     @State private var verticalJumpTarget: Int?
+
+    private var isCompact: Bool {
+        hSizeClass == .compact
+    }
+
+    private var isPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad
+    }
 
     private var totalPages: Int {
         pageCache?.pageCount ?? book.pageCount
@@ -32,7 +41,7 @@ struct ReaderContainerView: View {
                     let isLandscape = geo.size.width > geo.size.height
                     let isTwoPage: Bool = {
                         switch settings.spreadPreference {
-                        case .auto: return isLandscape && geo.size.width >= 700
+                        case .auto: return isPad && isLandscape && geo.size.width >= 700
                         case .single: return false
                         case .double: return true
                         }
@@ -146,30 +155,44 @@ struct ReaderContainerView: View {
     private var hudOverlay: some View {
         VStack {
             // Top bar
-            HStack(spacing: 12) {
+            HStack(spacing: isCompact ? 8 : 12) {
                 Button(action: onClose) {
-                    Label("Kệ sách", systemImage: "chevron.left")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                    if isCompact {
+                        Image(systemName: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .background(.ultraThinMaterial, in: Circle())
+                    } else {
+                        Label("Kệ sách", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
                 }
                 .foregroundColor(.primary)
 
                 Text(book.title)
-                    .font(.headline)
+                    .font(isCompact ? .subheadline.weight(.semibold) : .headline)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, isCompact ? 4 : 8)
 
                 Button {
                     settings.readingMode = settings.readingMode.next
                 } label: {
-                    Label(settings.readingMode.shortLabel, systemImage: settings.readingMode.iconName)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.ultraThinMaterial, in: Capsule())
+                    if isCompact {
+                        Image(systemName: settings.readingMode.iconName)
+                            .font(.subheadline.weight(.semibold))
+                            .padding(10)
+                            .background(.ultraThinMaterial, in: Circle())
+                    } else {
+                        Label(settings.readingMode.shortLabel, systemImage: settings.readingMode.iconName)
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
                 }
                 .foregroundColor(.primary)
 
@@ -183,23 +206,34 @@ struct ReaderContainerView: View {
                 }
                 .foregroundColor(.primary)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
+            .padding(.horizontal, isCompact ? 12 : 18)
+            .padding(.top, isCompact ? 8 : 12)
             .padding(.bottom, 10)
             .background(.ultraThinMaterial)
 
             Spacer()
 
             // Bottom bar
-            VStack(spacing: 10) {
-                HStack(spacing: 14) {
+            VStack(spacing: isCompact ? 8 : 10) {
+                HStack(spacing: isCompact ? 10 : 14) {
                     if let prevBook = library.previousBook(before: book) {
                         Button {
                             onSwitchBook(prevBook)
                         } label: {
-                            Label("Tập trước", systemImage: "chevron.backward.to.line")
-                                .font(.caption.weight(.semibold))
+                            if isCompact {
+                                Image(systemName: "chevron.backward.to.line")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(6)
+                            } else {
+                                Label("Tập trước", systemImage: "chevron.backward.to.line")
+                                    .font(.caption.weight(.semibold))
+                            }
                         }
+                    } else if isCompact {
+                        Image(systemName: "chevron.backward.to.line")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary.opacity(0.4))
+                            .padding(6)
                     } else {
                         Text("Tập đầu")
                             .font(.caption)
@@ -223,9 +257,20 @@ struct ReaderContainerView: View {
                         Button {
                             onSwitchBook(nextBook)
                         } label: {
-                            Label("Tập sau", systemImage: "chevron.forward.to.line")
-                                .font(.caption.weight(.semibold))
+                            if isCompact {
+                                Image(systemName: "chevron.forward.to.line")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(6)
+                            } else {
+                                Label("Tập sau", systemImage: "chevron.forward.to.line")
+                                    .font(.caption.weight(.semibold))
+                            }
                         }
+                    } else if isCompact {
+                        Image(systemName: "chevron.forward.to.line")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary.opacity(0.4))
+                            .padding(6)
                     } else {
                         Text("Tập cuối")
                             .font(.caption)
@@ -237,33 +282,37 @@ struct ReaderContainerView: View {
                     Button {
                         stepPage(forward: false)
                     } label: {
-                        Label("Trang trước", systemImage: "arrow.left")
+                        Label(isCompact ? "Trước" : "Trang trước", systemImage: "arrow.left")
                             .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, isCompact ? 10 : 14)
                             .padding(.vertical, 6)
                     }
                     .disabled(currentPage <= 0)
 
                     Spacer()
 
-                    Text("Trang \(min(totalPages, Int(isScrubbing ? scrubberValue : Double(currentPage + 1)))) / \(max(1, totalPages))")
-                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                    Text(
+                        isCompact
+                            ? "\(min(totalPages, Int(isScrubbing ? scrubberValue : Double(currentPage + 1)))) / \(max(1, totalPages))"
+                            : "Trang \(min(totalPages, Int(isScrubbing ? scrubberValue : Double(currentPage + 1)))) / \(max(1, totalPages))"
+                    )
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
 
                     Spacer()
 
                     Button {
                         stepPage(forward: true)
                     } label: {
-                        Label("Trang sau", systemImage: "arrow.right")
+                        Label(isCompact ? "Sau" : "Trang sau", systemImage: "arrow.right")
                             .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, isCompact ? 10 : 14)
                             .padding(.vertical, 6)
                     }
                     .disabled(currentPage >= max(0, totalPages - 1))
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.horizontal, isCompact ? 14 : 20)
+            .padding(.vertical, isCompact ? 10 : 12)
             .background(.ultraThinMaterial)
         }
     }
@@ -289,13 +338,20 @@ struct ReaderContainerView: View {
         currentPage = max(0, min(max(0, book.pageCount - 1), saved))
         scrubberValue = Double(currentPage + 1)
 
+        let pad = isPad
+        let maxDim: CGFloat = pad ? 1900 : 1500
+        let memMB: Int = pad ? 180 : 90
+        let contrast = settings.inkContrast
+        let sharpness = settings.inkSharpness
+
         DispatchQueue.global(qos: .userInitiated).async {
             if let doc = ComicDocumentFactory.open(book: book) {
                 let cache = PageImageCache(
                     document: doc,
-                    maxDimension: 1900,
-                    contrast: settings.inkContrast,
-                    sharpness: settings.inkSharpness
+                    maxDimension: maxDim,
+                    memoryLimitMB: memMB,
+                    contrast: contrast,
+                    sharpness: sharpness
                 )
                 DispatchQueue.main.async {
                     self.pageCache = cache
@@ -356,7 +412,7 @@ struct ReaderSettingsSheet: View {
                         }
                     }
 
-                    Picker("Số trang trên iPad", selection: $settings.spreadPreference) {
+                    Picker("Bố cục trang", selection: $settings.spreadPreference) {
                         ForEach(SpreadPreference.allCases) { sp in
                             Text(sp.label).tag(sp)
                         }

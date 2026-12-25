@@ -22,6 +22,7 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
 struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var settings: ReaderSettings
+    @Environment(\.horizontalSizeClass) private var hSizeClass
 
     @State private var searchText: String = ""
     @State private var filter: LibraryFilter = .all
@@ -30,9 +31,20 @@ struct LibraryView: View {
     @State private var showFolderImporter: Bool = false
     @State private var showStatusToast: Bool = false
 
-    private let gridColumns = [
-        GridItem(.adaptive(minimum: 155, maximum: 195), spacing: 18)
-    ]
+    private var isCompact: Bool {
+        hSizeClass == .compact
+    }
+
+    private var deviceFolderLabel: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "Trên iPad của tôi" : "Trên iPhone của tôi"
+    }
+
+    private var gridColumns: [GridItem] {
+        if isCompact {
+            return [GridItem(.adaptive(minimum: 108, maximum: 155), spacing: 12)]
+        }
+        return [GridItem(.adaptive(minimum: 155, maximum: 195), spacing: 18)]
+    }
 
     private var filteredBooks: [ComicBook] {
         library.books.filter { book in
@@ -69,9 +81,9 @@ struct LibraryView: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: isCompact ? 14 : 20) {
                         if let recent = library.recentBook, let prog = library.progress(for: recent), searchText.isEmpty && filter == .all {
-                            ContinueReadingBanner(book: recent, progress: prog) {
+                            ContinueReadingBanner(book: recent, progress: prog, isCompact: isCompact) {
                                 activeBook = recent
                             }
                         }
@@ -92,7 +104,7 @@ struct LibraryView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 60)
                         } else {
-                            LazyVGrid(columns: gridColumns, spacing: 20) {
+                            LazyVGrid(columns: gridColumns, spacing: isCompact ? 14 : 20) {
                                 ForEach(filteredBooks) { book in
                                     BookCoverCard(
                                         book: book,
@@ -135,8 +147,8 @@ struct LibraryView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
+                    .padding(.horizontal, isCompact ? 14 : 20)
+                    .padding(.vertical, isCompact ? 12 : 16)
                 }
                 .refreshable {
                     library.rescan()
@@ -263,31 +275,51 @@ struct LibraryView: View {
             Text("Kệ sách đang trống")
                 .font(.title2.bold())
 
-            Text("Chép toàn bộ file **PDF / CBZ** vào ứng dụng **Tệp (Files) → Trên iPad của tôi → Đọc Truyện**, hoặc bấm **+ Thêm truyện** để chọn file / liên kết thẳng cả thư mục truyện.")
+            Text("Chép toàn bộ file **PDF / CBZ** vào ứng dụng **Tệp (Files) → \(deviceFolderLabel) → Đọc Truyện**, hoặc bấm **+ Thêm truyện** để chọn file / liên kết thẳng cả thư mục truyện.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
 
-            HStack(spacing: 14) {
-                Button {
-                    showFileImporter = true
-                } label: {
-                    Label("Chọn file PDF / CBZ", systemImage: "doc.badge.plus")
-                }
-                .buttonStyle(.borderedProminent)
+            if isCompact {
+                VStack(spacing: 10) {
+                    Button {
+                        showFileImporter = true
+                    } label: {
+                        Label("Chọn file PDF / CBZ", systemImage: "doc.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
 
-                Button {
-                    showFolderImporter = true
-                } label: {
-                    Label("Liên kết thư mục", systemImage: "folder.badge.plus")
+                    Button {
+                        showFolderImporter = true
+                    } label: {
+                        Label("Liên kết thư mục", systemImage: "folder.badge.plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
+            } else {
+                HStack(spacing: 14) {
+                    Button {
+                        showFileImporter = true
+                    } label: {
+                        Label("Chọn file PDF / CBZ", systemImage: "doc.badge.plus")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button {
+                        showFolderImporter = true
+                    } label: {
+                        Label("Liên kết thư mục", systemImage: "folder.badge.plus")
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 72)
-        .padding(.horizontal, 24)
+        .padding(.vertical, isCompact ? 48 : 72)
+        .padding(.horizontal, isCompact ? 16 : 24)
     }
 }
 
@@ -295,13 +327,14 @@ private struct ContinueReadingBanner: View {
     @EnvironmentObject private var library: LibraryStore
     let book: ComicBook
     let progress: ReadingProgress
+    let isCompact: Bool
     let onTap: () -> Void
 
     @State private var thumb: UIImage?
 
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 16) {
+            HStack(spacing: isCompact ? 12 : 16) {
                 Group {
                     if let img = thumb {
                         Image(uiImage: img)
@@ -312,19 +345,19 @@ private struct ContinueReadingBanner: View {
                             .overlay(Image(systemName: "book.closed").foregroundColor(.secondary))
                     }
                 }
-                .frame(width: 68, height: 96)
+                .frame(width: isCompact ? 56 : 68, height: isCompact ? 80 : 96)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: isCompact ? 4 : 6) {
                     Text("ĐỌC TIẾP")
                         .font(.caption.weight(.bold))
                         .foregroundColor(.accentColor)
                     Text(book.title)
-                        .font(.title3.bold())
+                        .font(isCompact ? .headline : .title3.bold())
                         .foregroundColor(.primary)
                         .lineLimit(2)
                     Text("Trang \(progress.currentPage + 1) / \(max(1, progress.totalPages)) • \(Int(progress.ratio * 100))%")
-                        .font(.subheadline)
+                        .font(isCompact ? .caption : .subheadline)
                         .foregroundColor(.secondary)
                     ProgressView(value: progress.ratio)
                         .tint(.accentColor)
@@ -333,13 +366,13 @@ private struct ContinueReadingBanner: View {
                 Spacer()
 
                 Image(systemName: "play.circle.fill")
-                    .font(.system(size: 36))
+                    .font(.system(size: isCompact ? 30 : 36))
                     .foregroundColor(.accentColor)
             }
-            .padding(16)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+            .padding(isCompact ? 12 : 16)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: isCompact ? 14 : 18))
             .overlay(
-                RoundedRectangle(cornerRadius: 18)
+                RoundedRectangle(cornerRadius: isCompact ? 14 : 18)
                     .stroke(Color.accentColor.opacity(0.25), lineWidth: 1)
             )
         }

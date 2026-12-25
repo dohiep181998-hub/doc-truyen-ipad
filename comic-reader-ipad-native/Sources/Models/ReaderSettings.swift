@@ -49,7 +49,7 @@ enum SpreadPreference: String, CaseIterable, Codable, Identifiable {
 
     var label: String {
         switch self {
-        case .auto: return "Tự động (2 trang ngang)"
+        case .auto: return "Tự động (iPad ngang 2 trang)"
         case .single: return "Luôn 1 trang"
         case .double: return "Luôn 2 trang"
         }
