@@ -119,6 +119,8 @@ final class ReaderSettings: ObservableObject {
         static let inkContrast = "reader.inkContrast"
         static let inkSharpness = "reader.inkSharpness"
         static let warmPaperLevel = "reader.warmPaperLevel"
+        static let pageDimLevel = "reader.pageDimLevel"
+        static let invertPages = "reader.invertPages"
         static let tapEdgesToTurn = "reader.tapEdgesToTurn"
         static let keepScreenAwake = "reader.keepScreenAwake"
     }
@@ -155,6 +157,14 @@ final class ReaderSettings: ObservableObject {
         didSet { defaults.set(warmPaperLevel, forKey: Keys.warmPaperLevel) }
     }
 
+    @Published var pageDimLevel: Double {
+        didSet { defaults.set(pageDimLevel, forKey: Keys.pageDimLevel) }
+    }
+
+    @Published var invertPages: Bool {
+        didSet { defaults.set(invertPages, forKey: Keys.invertPages) }
+    }
+
     @Published var tapEdgesToTurn: Bool {
         didSet { defaults.set(tapEdgesToTurn, forKey: Keys.tapEdgesToTurn) }
     }
@@ -178,6 +188,8 @@ final class ReaderSettings: ObservableObject {
         self.inkContrast = defaults.object(forKey: Keys.inkContrast) as? Double ?? 1.05
         self.inkSharpness = defaults.object(forKey: Keys.inkSharpness) as? Double ?? 0.15
         self.warmPaperLevel = defaults.object(forKey: Keys.warmPaperLevel) as? Double ?? 0.0
+        self.pageDimLevel = defaults.object(forKey: Keys.pageDimLevel) as? Double ?? 0.0
+        self.invertPages = defaults.object(forKey: Keys.invertPages) as? Bool ?? false
         self.tapEdgesToTurn = defaults.object(forKey: Keys.tapEdgesToTurn) as? Bool ?? true
         self.keepScreenAwake = defaults.object(forKey: Keys.keepScreenAwake) as? Bool ?? true
     }
@@ -186,6 +198,8 @@ final class ReaderSettings: ObservableObject {
         inkContrast = 1.05
         inkSharpness = 0.15
         warmPaperLevel = theme.defaultWarmth
+        pageDimLevel = 0.0
+        invertPages = false
     }
 
     var effectiveWarmth: Double {
@@ -193,6 +207,6 @@ final class ReaderSettings: ObservableObject {
     }
 
     var enhancementSignature: String {
-        String(format: "%.2f_%.2f", inkContrast, inkSharpness)
+        String(format: "%.2f_%.2f_%d", inkContrast, inkSharpness, invertPages ? 1 : 0)
     }
 }

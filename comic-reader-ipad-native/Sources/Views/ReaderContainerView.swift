@@ -47,7 +47,7 @@ struct ReaderContainerView: View {
                         }
                     }()
 
-                    let readerIdentity = "\(book.id)_\(settings.readingMode.rawValue)_\(isTwoPage)_\(settings.isRightToLeft)_\(settings.coverSinglePage)_\(settings.theme.rawValue)_\(String(format: "%.2f", settings.effectiveWarmth))"
+                    let readerIdentity = "\(book.id)_\(settings.readingMode.rawValue)_\(isTwoPage)_\(settings.isRightToLeft)_\(settings.coverSinglePage)_\(settings.theme.rawValue)_\(String(format: "%.2f_%.2f", settings.effectiveWarmth, settings.pageDimLevel))_\(settings.enhancementSignature)"
 
                     Group {
                         if settings.readingMode == .vertical {
@@ -55,6 +55,7 @@ struct ReaderContainerView: View {
                                 cache: cache,
                                 theme: settings.theme,
                                 warmPaperLevel: settings.effectiveWarmth,
+                                pageDimLevel: settings.pageDimLevel,
                                 initialPage: currentPage,
                                 jumpTargetPage: verticalJumpTarget,
                                 onPageChanged: { newPage in
@@ -66,7 +67,7 @@ struct ReaderContainerView: View {
                                     }
                                 }
                             )
-                            .id("vert_\(book.id)_\(settings.theme.rawValue)_\(String(format: "%.2f", settings.effectiveWarmth))")
+                            .id("vert_\(book.id)_\(settings.theme.rawValue)_\(String(format: "%.2f_%.2f", settings.effectiveWarmth, settings.pageDimLevel))_\(settings.enhancementSignature)")
                         } else {
                             PageCurlReaderView(
                                 cache: cache,
@@ -76,6 +77,7 @@ struct ReaderContainerView: View {
                                 coverSinglePage: settings.coverSinglePage,
                                 theme: settings.theme,
                                 warmPaperLevel: settings.effectiveWarmth,
+                                pageDimLevel: settings.pageDimLevel,
                                 tapEdgesToTurn: settings.tapEdgesToTurn,
                                 initialPage: currentPage,
                                 navCommand: navCommand,
@@ -127,11 +129,13 @@ struct ReaderContainerView: View {
             // Hidden hardware keyboard shortcuts for iPad Magic Keyboard / Bluetooth keyboards
             keyboardShortcutsLayer
         }
+        .preferredColorScheme(settings.theme.preferredColorScheme)
         .statusBar(hidden: !showHUD)
         .persistentSystemOverlays(showHUD ? .automatic : .hidden)
         .sheet(isPresented: $showSettings) {
             ReaderSettingsSheet()
                 .environmentObject(settings)
+                .preferredColorScheme(settings.theme.preferredColorScheme)
                 .presentationDetents([.medium, .large])
         }
         .onAppear {
@@ -145,10 +149,13 @@ struct ReaderContainerView: View {
             UIApplication.shared.isIdleTimerDisabled = awake
         }
         .onChange(of: settings.inkContrast) { _ in
-            pageCache?.updateEnhancements(contrast: settings.inkContrast, sharpness: settings.inkSharpness)
+            pageCache?.updateEnhancements(contrast: settings.inkContrast, sharpness: settings.inkSharpness, invert: settings.invertPages)
         }
         .onChange(of: settings.inkSharpness) { _ in
-            pageCache?.updateEnhancements(contrast: settings.inkContrast, sharpness: settings.inkSharpness)
+            pageCache?.updateEnhancements(contrast: settings.inkContrast, sharpness: settings.inkSharpness, invert: settings.invertPages)
+        }
+        .onChange(of: settings.invertPages) { _ in
+            pageCache?.updateEnhancements(contrast: settings.inkContrast, sharpness: settings.inkSharpness, invert: settings.invertPages)
         }
     }
 
@@ -343,6 +350,7 @@ struct ReaderContainerView: View {
         let memMB: Int = pad ? 180 : 90
         let contrast = settings.inkContrast
         let sharpness = settings.inkSharpness
+        let invert = settings.invertPages
 
         DispatchQueue.global(qos: .userInitiated).async {
             if let doc = ComicDocumentFactory.open(book: book) {
@@ -351,7 +359,8 @@ struct ReaderContainerView: View {
                     maxDimension: maxDim,
                     memoryLimitMB: memMB,
                     contrast: contrast,
-                    sharpness: sharpness
+                    sharpness: sharpness,
+                    invert: invert
                 )
                 DispatchQueue.main.async {
                     self.pageCache = cache
@@ -422,13 +431,25 @@ struct ReaderSettingsSheet: View {
                     Toggle("Bìa đầu hiển thị 1 mặt riêng", isOn: $settings.coverSinglePage)
                 }
 
-                Section("Giao diện & Nền đọc") {
+                Section("Giao diện & Chế độ ban đêm") {
                     Picker("Màu nền", selection: $settings.theme) {
                         ForEach(ReaderTheme.allCases) { theme in
                             Text(theme.label).tag(theme)
                         }
                     }
                     .pickerStyle(.segmented)
+
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Text("Giảm chói trang (Ban đêm)")
+                            Spacer()
+                            Text("\(Int(settings.pageDimLevel * 100))%")
+                                .foregroundColor(.secondary)
+                        }
+                        Slider(value: $settings.pageDimLevel, in: 0.0...0.65)
+                    }
+
+                    Toggle("Đảo màu trang (Nền đen chữ trắng)", isOn: $settings.invertPages)
 
                     VStack(alignment: .leading) {
                         HStack {
@@ -480,5 +501,6 @@ struct ReaderSettingsSheet: View {
                 }
             }
         }
+        .preferredColorScheme(settings.theme.preferredColorScheme)
     }
 }

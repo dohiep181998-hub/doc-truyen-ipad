@@ -15,6 +15,7 @@ struct ComicBook: Identifiable, Hashable {
     let fileSize: Int64
     let isExternalBookmark: Bool
     let bookmarkData: Data?
+    let shelfName: String
 
     var formattedSize: String {
         guard fileSize > 0 else { return "Thư mục" }
@@ -34,6 +35,28 @@ struct ComicBook: Identifiable, Hashable {
             hash = hash &* prime
         }
         return String(format: "%016llx", hash)
+    }
+}
+
+struct ComicShelf: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let books: [ComicBook]
+
+    var isUncategorized: Bool {
+        name.isEmpty
+    }
+
+    var displayName: String {
+        name.isEmpty ? "Chưa phân loại" : name
+    }
+
+    var coverBook: ComicBook? {
+        books.first
+    }
+
+    var totalPagesLabel: String {
+        "\(books.count) tập"
     }
 }
 

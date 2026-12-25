@@ -33,6 +33,7 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
     let coverSinglePage: Bool
     let theme: ReaderTheme
     let warmPaperLevel: Double
+    let pageDimLevel: Double
     let tapEdgesToTurn: Bool
     let initialPage: Int
     let navCommand: ReaderNavCommand?
@@ -62,6 +63,14 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
         pageVC.view.backgroundColor = theme.uiBackgroundColor
         pageVC.dataSource = context.coordinator
         pageVC.delegate = context.coordinator
+
+        // Disable UIKit's built-in tap gesture recognizers on pageCurl so our single tap
+        // handler doesn't collide and trigger the curl animation 2-3 times.
+        if usePageCurl {
+            for gr in pageVC.gestureRecognizers where gr is UITapGestureRecognizer {
+                gr.isEnabled = false
+            }
+        }
 
         let coordinator = context.coordinator
         coordinator.pageVC = pageVC
@@ -96,6 +105,7 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
         var lastCommandID: UUID?
         private var tapRecognizer: UITapGestureRecognizer?
         private var isTransitioning = false
+        private var lastTurnTime: Date = .distantPast
 
         init(parent: PageCurlReaderView) {
             self.parent = parent
@@ -153,7 +163,8 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
                 side: side,
                 cache: parent.cache,
                 theme: parent.theme,
-                warmPaperLevel: parent.warmPaperLevel
+                warmPaperLevel: parent.warmPaperLevel,
+                pageDimLevel: parent.pageDimLevel
             )
             if let tap = tapRecognizer {
                 tap.require(toFail: vc.doubleTapRecognizer)
@@ -204,14 +215,17 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
         func attachTapGesture(to view: UIView) {
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
             tap.numberOfTapsRequired = 1
-            tap.cancelsTouchesInView = false
+            tap.cancelsTouchesInView = true
             tap.delegate = self
             view.addGestureRecognizer(tap)
             self.tapRecognizer = tap
         }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            true
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
         }
 
         @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
@@ -221,11 +235,15 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
             let ratio = x / width
 
             if parent.tapEdgesToTurn {
-                if ratio < 0.22 {
-                    execute(parent.isRightToLeft ? .next : .previous)
-                    return
-                } else if ratio > 0.78 {
-                    execute(parent.isRightToLeft ? .previous : .next)
+                if ratio < 0.22 || ratio > 0.78 {
+                    let now = Date()
+                    guard !isTransitioning, now.timeIntervalSince(lastTurnTime) >= 0.25 else { return }
+                    lastTurnTime = now
+                    if ratio < 0.22 {
+                        execute(parent.isRightToLeft ? .next : .previous)
+                    } else {
+                        execute(parent.isRightToLeft ? .previous : .next)
+                    }
                     return
                 }
             }
@@ -260,6 +278,7 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
             let vcs = controllers(forSpread: targetSpread)
             guard !vcs.isEmpty else { return }
             isTransitioning = true
+            lastTurnTime = Date()
             pageVC.setViewControllers(vcs, direction: direction, animated: animated) { [weak self] _ in
                 guard let self = self else { return }
                 self.isTransitioning = false
@@ -332,10 +351,18 @@ struct PageCurlReaderView: UIViewControllerRepresentable {
 
         func pageViewController(
             _ pageViewController: UIPageViewController,
+            willTransitionTo pendingViewControllers: [UIViewController]
+        ) {
+            isTransitioning = true
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
             didFinishAnimating finished: Bool,
             previousViewControllers: [UIViewController],
             transitionCompleted completed: Bool
         ) {
+            isTransitioning = false
             guard completed, let current = pageViewController.viewControllers?.first else { return }
 
             let newSpread: Int

@@ -4,6 +4,7 @@ struct VerticalScrollReaderView: View {
     let cache: PageImageCache
     let theme: ReaderTheme
     let warmPaperLevel: Double
+    let pageDimLevel: Double
     let initialPage: Int
     let jumpTargetPage: Int?
     let onPageChanged: (Int) -> Void
@@ -25,6 +26,7 @@ struct VerticalScrollReaderView: View {
                                 cache: cache,
                                 width: optimalWidth * scale,
                                 warmPaperLevel: warmPaperLevel,
+                                pageDimLevel: pageDimLevel,
                                 onAppearPage: {
                                     onPageChanged(idx)
                                     cache.prefetch(around: idx)
@@ -66,6 +68,7 @@ struct VerticalScrollReaderView: View {
                 }
             }
         }
+        .background(theme.backgroundColor)
     }
 }
 
@@ -74,6 +77,7 @@ private struct VerticalPageRow: View {
     let cache: PageImageCache
     let width: CGFloat
     let warmPaperLevel: Double
+    let pageDimLevel: Double
     let onAppearPage: () -> Void
 
     @State private var image: UIImage?
@@ -88,6 +92,11 @@ private struct VerticalPageRow: View {
                     .overlay(
                         Color(red: 0.96, green: 0.80, blue: 0.50)
                             .opacity(warmPaperLevel)
+                            .allowsHitTesting(false)
+                    )
+                    .overlay(
+                        Color.black
+                            .opacity(pageDimLevel)
                             .allowsHitTesting(false)
                     )
             } else {

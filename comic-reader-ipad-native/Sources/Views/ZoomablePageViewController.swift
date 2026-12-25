@@ -13,11 +13,13 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
     let cache: PageImageCache
     let theme: ReaderTheme
     let warmPaperLevel: Double
+    let pageDimLevel: Double
 
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let warmOverlay = UIView()
+    private let dimOverlay = UIView()
     private let gutterLayer = CAGradientLayer()
 
     let doubleTapRecognizer = UITapGestureRecognizer()
@@ -28,7 +30,8 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
         side: ComicPageSide,
         cache: PageImageCache,
         theme: ReaderTheme,
-        warmPaperLevel: Double
+        warmPaperLevel: Double,
+        pageDimLevel: Double
     ) {
         self.spreadIndex = spreadIndex
         self.pageIndex = pageIndex
@@ -36,6 +39,7 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
         self.cache = cache
         self.theme = theme
         self.warmPaperLevel = warmPaperLevel
+        self.pageDimLevel = pageDimLevel
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -46,7 +50,7 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = pageIndex == nil ? theme.uiBackgroundColor : UIColor.white
+        view.backgroundColor = theme.uiBackgroundColor
         view.clipsToBounds = true
 
         scrollView.frame = view.bounds
@@ -60,7 +64,7 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
         scrollView.contentInsetAdjustmentBehavior = .never
         // Keep disabled at 1x so single-finger swipes immediately flip pages
         scrollView.isScrollEnabled = false
-        scrollView.backgroundColor = .clear
+        scrollView.backgroundColor = theme.uiBackgroundColor
         view.addSubview(scrollView)
 
         imageView.frame = scrollView.bounds
@@ -77,10 +81,17 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
         warmOverlay.isHidden = pageIndex == nil || warmPaperLevel <= 0.005
         view.addSubview(warmOverlay)
 
+        dimOverlay.frame = view.bounds
+        dimOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        dimOverlay.isUserInteractionEnabled = false
+        dimOverlay.backgroundColor = UIColor(white: 0.0, alpha: CGFloat(pageDimLevel))
+        dimOverlay.isHidden = pageIndex == nil || pageDimLevel <= 0.005
+        view.addSubview(dimOverlay)
+
         setupGutterShadow()
 
         spinner.translatesAutoresizingMaskIntoConstraints = false
-        spinner.color = .gray
+        spinner.color = theme.isDark ? .lightGray : .gray
         spinner.hidesWhenStopped = true
         view.addSubview(spinner)
         NSLayoutConstraint.activate([
@@ -109,13 +120,13 @@ final class ZoomablePageViewController: UIViewController, UIScrollViewDelegate {
         if side == .left {
             gutterLayer.colors = [
                 UIColor.clear.cgColor,
-                UIColor(white: 0.0, alpha: 0.16).cgColor
+                UIColor(white: 0.0, alpha: 0.22).cgColor
             ]
             gutterLayer.startPoint = CGPoint(x: 0.0, y: 0.5)
             gutterLayer.endPoint = CGPoint(x: 1.0, y: 0.5)
         } else {
             gutterLayer.colors = [
-                UIColor(white: 0.0, alpha: 0.16).cgColor,
+                UIColor(white: 0.0, alpha: 0.22).cgColor,
                 UIColor.clear.cgColor
             ]
             gutterLayer.startPoint = CGPoint(x: 0.0, y: 0.5)
