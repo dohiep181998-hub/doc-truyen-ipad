@@ -1,0 +1,58 @@
+workflows:
+  build-doctruyen-ipa:
+    name: Build DocTruyenIPad IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+
+      - name: Generate Xcode project
+        script: |
+          if [ -f "comic-reader-ipad-native/project.yml" ]; then
+            cd comic-reader-ipad-native
+          fi
+          xcodegen generate
+
+      - name: Archive unsigned Release build
+        script: |
+          if [ -f "comic-reader-ipad-native/project.yml" ]; then
+            cd comic-reader-ipad-native
+          fi
+          xcodebuild \
+            -project DocTruyenIPad.xcodeproj \
+            -scheme DocTruyenIPad \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/DocTruyenIPad.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            archive
+
+      - name: Package DocTruyenIPad.ipa
+        script: |
+          if [ -f "comic-reader-ipad-native/project.yml" ]; then
+            cd comic-reader-ipad-native
+          fi
+          rm -rf Payload DocTruyenIPad.ipa
+          mkdir -p Payload
+          cp -r build/DocTruyenIPad.xcarchive/Products/Applications/DocTruyenIPad.app Payload/
+          zip -r -y DocTruyenIPad.ipa Payload
+          cp -f DocTruyenIPad.ipa "$CM_BUILD_DIR/DocTruyenIPad.ipa"
+          ls -lh "$CM_BUILD_DIR/DocTruyenIPad.ipa"
+
+    artifacts:
+      - DocTruyenIPad.ipa
